@@ -61,8 +61,7 @@ export default async function Image({ params }: { params: { token: string } }) {
   const proto = h.get('x-forwarded-proto') ?? 'https';
   const origin = `${proto}://${host}`;
 
-  const [logomark, wordmark, chakra700, mono500] = await Promise.all([
-    fetchAssetAsDataUri(origin, '/assets/otb-logomark-256.png'),
+  const [wordmark, chakra700, mono500] = await Promise.all([
     fetchAssetAsDataUri(origin, '/assets/otb-wordmark-820.png'),
     loadGoogleFont('Chakra Petch', 700),
     loadGoogleFont('JetBrains Mono', 500)
@@ -82,12 +81,10 @@ export default async function Image({ params }: { params: { token: string } }) {
           fontFamily: 'JetBrains Mono'
         }}
       >
-        {/* Header row — real logomark + wordmark */}
+        {/* Header row — wordmark already contains the diamond mark */}
         <div style={{ display: 'flex', alignItems: 'center', width: '100%' }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={logomark} width={56} height={56} alt="OTB" style={{ marginRight: 18 }} />
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={wordmark} width={210} height={84} alt="Outta The Box" />
+          <img src={wordmark} width={280} height={111} alt="Outta The Box" />
           <div
             style={{
               display: 'flex',
