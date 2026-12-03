@@ -23,18 +23,28 @@ function LoginForm() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
+  const [stage, setStage] = useState<'idle' | 'auth' | 'granted'>('idle');
+
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setLoading(true);
+    setStage('auth');
     const res = await signIn('credentials', {
       email: email.trim().toLowerCase(),
       password,
       redirect: false
     });
-    setLoading(false);
-    if (res?.ok) router.push(callbackUrl);
-    else setError('INVALID CREDENTIALS ACCESS DENIED');
+    if (res?.ok) {
+      // Keep the overlay up through the redirect; no flash of the login
+      // form between "AUTHENTICATING" and the admin page rendering.
+      setStage('granted');
+      setTimeout(() => router.push(callbackUrl), 650);
+    } else {
+      setLoading(false);
+      setStage('idle');
+      setError('INVALID CREDENTIALS ACCESS DENIED');
+    }
   };
 
   return (
@@ -202,6 +212,99 @@ function LoginForm() {
           OUTTA THE BOX CONTENT OPERATING SYSTEM
         </div>
       </form>
+
+      {/* Full-screen loading overlay — shows while authenticating and
+          then flips to ACCESS GRANTED right before the redirect. */}
+      {stage !== 'idle' && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(8, 8, 8, 0.96)',
+            backdropFilter: 'blur(8px)',
+            WebkitBackdropFilter: 'blur(8px)',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 28,
+            zIndex: 1000,
+            animation: 'otb-fade-in 180ms ease-out both'
+          }}
+        >
+          <div
+            style={{
+              position: 'relative',
+              width: 96,
+              height: 96,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center'
+            }}
+          >
+            {/* Rotating ring */}
+            <div
+              style={{
+                position: 'absolute',
+                inset: 0,
+                border: '2px solid transparent',
+                borderTopColor: stage === 'granted' ? '#3BD16F' : colors.yellow,
+                borderRightColor: stage === 'granted' ? '#3BD16F' : colors.yellow,
+                animation: stage === 'granted' ? 'none' : 'otb-spin 1.1s linear infinite',
+                transition: 'border-color 220ms ease'
+              }}
+            />
+            {/* Diamond mark */}
+            <img
+              src="/assets/otb-logomark.svg"
+              alt=""
+              style={{
+                width: 48,
+                height: 48,
+                animation: stage === 'granted' ? 'otb-pop 450ms ease-out both' : 'otb-pulse 1.6s ease-in-out infinite'
+              }}
+            />
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
+            <div
+              style={{
+                fontFamily: fonts.mono,
+                fontSize: 11,
+                letterSpacing: '0.32em',
+                color: stage === 'granted' ? '#3BD16F' : colors.yellow,
+                transition: 'color 220ms ease'
+              }}
+            >
+              {stage === 'granted' ? '✓ ACCESS GRANTED' : '[ AUTHENTICATING ]'}
+            </div>
+            <div
+              style={{
+                fontFamily: fonts.mono,
+                fontSize: 9,
+                letterSpacing: '0.24em',
+                color: '#555'
+              }}
+            >
+              {stage === 'granted' ? 'LOADING CONTROL PANEL…' : 'VERIFYING CREDENTIALS…'}
+            </div>
+          </div>
+        </div>
+      )}
+
+      <style jsx global>{`
+        @keyframes otb-spin { to { transform: rotate(360deg); } }
+        @keyframes otb-fade-in { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes otb-pulse {
+          0%, 100% { opacity: 1; transform: scale(1); }
+          50% { opacity: 0.5; transform: scale(0.92); }
+        }
+        @keyframes otb-pop {
+          0% { transform: scale(0.7); opacity: 0; }
+          60% { transform: scale(1.1); opacity: 1; }
+          100% { transform: scale(1); opacity: 1; }
+        }
+      `}</style>
     </div>
   );
 }
