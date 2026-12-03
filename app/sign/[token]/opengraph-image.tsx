@@ -15,19 +15,24 @@ export const contentType = 'image/png';
 // --- brand assets loaded at render time ---
 
 async function logomarkDataUri(): Promise<string> {
-  const svg = await fs.readFile(path.join(process.cwd(), 'public/assets/otb-logomark.svg'));
-  return `data:image/svg+xml;base64,${svg.toString('base64')}`;
+  const png = await fs.readFile(path.join(process.cwd(), 'public/assets/otb-logomark-256.png'));
+  return `data:image/png;base64,${png.toString('base64')}`;
 }
 
 async function wordmarkDataUri(): Promise<string> {
-  const svg = await fs.readFile(path.join(process.cwd(), 'public/assets/otb-wordmark.svg'));
-  return `data:image/svg+xml;base64,${svg.toString('base64')}`;
+  const png = await fs.readFile(path.join(process.cwd(), 'public/assets/otb-wordmark-820.png'));
+  return `data:image/png;base64,${png.toString('base64')}`;
 }
 
-async function loadGoogleFont(family: string, weight: number): Promise<ArrayBuffer> {
-  const url = `https://fonts.googleapis.com/css2?family=${family.replace(/ /g, '+')}:wght@${weight}`;
-  const css = await (await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' } })).text();
-  const match = css.match(/src: url\((https:\/\/[^)]+)\) format\('(?:woff2|opentype|truetype)'\)/);
+// Google Fonts returns woff2 with a modern UA, which Satori doesn't
+// parse — without any UA it returns TTF, which Satori does. Keep the
+// request UA-less on purpose.
+async function loadGoogleFont(family: string, weight: number, sampleText?: string): Promise<ArrayBuffer> {
+  const params = new URLSearchParams();
+  params.set('family', `${family}:wght@${weight}`);
+  if (sampleText) params.set('text', sampleText);
+  const css = await (await fetch(`https://fonts.googleapis.com/css2?${params.toString()}`)).text();
+  const match = css.match(/src: url\((https:\/\/[^)]+)\) format\('(?:opentype|truetype)'\)/);
   if (!match) throw new Error(`Could not extract font URL for ${family}`);
   const fontRes = await fetch(match[1]);
   if (!fontRes.ok) throw new Error(`Font fetch failed: ${fontRes.status}`);
