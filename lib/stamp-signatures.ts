@@ -66,11 +66,8 @@ export async function stampSignedPdf(opts: {
       width: drawW,
       height: drawH
     });
-    // Just the signed-on date, right under the signature. Name isn't
-    // drawn — the PDF template already prints it under the line.
-    const dateStr = when.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
-    const dateY = Math.max(4, y - 10);
-    page.drawText(dateStr, { x, y: dateY, size: 9, font: fontBold, color: rgb(0.1, 0.1, 0.1) });
+    // Signature only — no name or date caption, since the agreement
+    // template already carries those fields alongside the line.
   }
 
   const parties: Array<{ role: 'provider' | 'client'; zone?: SigZone; img: Awaited<ReturnType<typeof pngImage>>; name: string; at: Date }> = [
