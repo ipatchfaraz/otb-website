@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
+import PdfCoverPreview from '@/components/PdfCoverPreview';
 
 type Agreement = {
   id: string;
@@ -80,22 +81,15 @@ export default function SignPage() {
       </section>
 
       <section style={{ padding: '18px 24px 40px', maxWidth: 1100, margin: '0 auto', width: '100%' }}>
-        {/* Document — A4 aspect, action bar on top. Mobile Safari can't
-            render PDFs in an iframe, so give it a prominent "VIEW PDF"
-            card instead of an empty black box. */}
+        {/* Document — render cover page preview + big open button. */}
         <div style={{ border: '1px solid #222', background: '#0A0A0A', marginBottom: 24 }}>
           <div style={{ padding: '12px 16px', borderBottom: '1px solid #222', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
             <div style={{ fontSize: 10, letterSpacing: '0.2em', color: '#888', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{agreement.fileName}</div>
-            <div style={{ display: 'flex', gap: 10 }}>
-              <a href={agreement.fileUrl} target="_blank" rel="noopener noreferrer" style={{ fontSize: 10, letterSpacing: '0.18em', color: '#FFE500', textDecoration: 'none', border: '1px solid #3A3300', padding: '8px 12px' }}>
-                OPEN ↗
-              </a>
-              <a href={agreement.fileUrl} download={agreement.fileName} style={{ fontSize: 10, letterSpacing: '0.18em', color: '#C0C0C0', textDecoration: 'none', border: '1px solid #2A2A2A', padding: '8px 12px' }}>
-                DOWNLOAD
-              </a>
-            </div>
+            <a href={agreement.fileUrl} download={agreement.fileName} style={{ fontSize: 10, letterSpacing: '0.18em', color: '#C0C0C0', textDecoration: 'none', border: '1px solid #2A2A2A', padding: '8px 12px' }}>
+              DOWNLOAD PDF
+            </a>
           </div>
-          <PdfEmbed url={agreement.fileUrl} name={agreement.fileName} />
+          <PdfCoverPreview url={agreement.fileUrl} fileName={agreement.fileName} />
         </div>
 
         {/* Provider (OTB) countersignature — shown BEFORE the client
@@ -354,51 +348,6 @@ function SignForm(props: {
         {busy ? 'SUBMITTING…' : 'SIGN & SUBMIT'}
       </button>
     </form>
-  );
-}
-
-function PdfEmbed({ url, name }: { url: string; name: string }) {
-  const [isMobile, setIsMobile] = useState(false);
-  useEffect(() => {
-    // iOS Safari + most mobile browsers refuse to render application/pdf
-    // inside an iframe; they show an empty box. Detect and show a card
-    // with a big tap-to-open button instead.
-    const ua = navigator.userAgent;
-    setIsMobile(/iPhone|iPad|iPod|Android/i.test(ua));
-  }, []);
-  if (isMobile) {
-    return (
-      <a
-        href={url}
-        target="_blank"
-        rel="noopener noreferrer"
-        style={{
-          display: 'block',
-          padding: '40px 20px',
-          background: '#1A1A1A',
-          color: '#FFE500',
-          textDecoration: 'none',
-          textAlign: 'center',
-          fontSize: 13,
-          letterSpacing: '0.18em'
-        }}
-      >
-        <div style={{ fontSize: 42, marginBottom: 10, color: '#FFE500' }}>⇪</div>
-        <div style={{ fontWeight: 700 }}>TAP TO VIEW PDF</div>
-        <div style={{ color: '#888', fontSize: 11, marginTop: 8, letterSpacing: '0.1em' }}>{name}</div>
-        <div style={{ color: '#555', fontSize: 10, marginTop: 20, letterSpacing: '0.1em' }}>opens in your PDF viewer</div>
-      </a>
-    );
-  }
-  // Desktop: inline iframe with A4-ish aspect ratio.
-  return (
-    <div style={{ background: '#1A1A1A', aspectRatio: '1 / 1.414', maxHeight: 'min(85vh, 1100px)' }}>
-      <iframe
-        src={`${url}#view=FitH`}
-        title={name}
-        style={{ width: '100%', height: '100%', border: 'none', background: '#1A1A1A' }}
-      />
-    </div>
   );
 }
 
