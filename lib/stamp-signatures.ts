@@ -47,7 +47,7 @@ export async function stampSignedPdf(opts: {
   const providerPng = await pngImage(opts.providerSignatureDataUrl);
   const clientPng = await pngImage(opts.clientSignatureDataUrl);
 
-  function stampAt(zone: SigZone, img: Awaited<ReturnType<typeof pngImage>>, name: string, when: Date) {
+  function stampAt(zone: SigZone, img: Awaited<ReturnType<typeof pngImage>>, when: Date) {
     const pageIdx = Math.max(0, Math.min(pdf.getPageCount() - 1, zone.page - 1));
     const page = pdf.getPage(pageIdx);
     const { width, height } = page.getSize();
@@ -66,10 +66,11 @@ export async function stampSignedPdf(opts: {
       width: drawW,
       height: drawH
     });
-    // Caption below the signature zone: name + date.
-    const captionY = Math.max(6, y - 10);
-    page.drawText(name, { x, y: captionY, size: 8, font: fontBold, color: rgb(0.1, 0.1, 0.1) });
-    page.drawText(when.toUTCString(), { x, y: Math.max(2, captionY - 10), size: 6, font, color: rgb(0.4, 0.4, 0.4) });
+    // Just the signed-on date, right under the signature. Name isn't
+    // drawn — the PDF template already prints it under the line.
+    const dateStr = when.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+    const dateY = Math.max(4, y - 10);
+    page.drawText(dateStr, { x, y: dateY, size: 9, font: fontBold, color: rgb(0.1, 0.1, 0.1) });
   }
 
   const parties: Array<{ role: 'provider' | 'client'; zone?: SigZone; img: Awaited<ReturnType<typeof pngImage>>; name: string; at: Date }> = [
@@ -104,7 +105,7 @@ export async function stampSignedPdf(opts: {
 
   // Inline stamping for parties with zones.
   for (const p of parties) {
-    if (p.zone) stampAt(p.zone, p.img, p.name, p.at);
+    if (p.zone) stampAt(p.zone, p.img, p.at);
   }
 
   const outBytes = await pdf.save();
