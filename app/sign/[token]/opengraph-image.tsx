@@ -1,7 +1,6 @@
 import { ImageResponse } from 'next/og';
 import { prisma } from '@/lib/prisma';
-import fs from 'node:fs/promises';
-import path from 'node:path';
+import { headers } from 'next/headers';
 
 // WhatsApp / iMessage / Slack preview card for the share link. Loads
 // the real OTB logomark SVG and Chakra Petch (brand display font) so
@@ -14,14 +13,11 @@ export const contentType = 'image/png';
 
 // --- brand assets loaded at render time ---
 
-async function logomarkDataUri(): Promise<string> {
-  const png = await fs.readFile(path.join(process.cwd(), 'public/assets/otb-logomark-256.png'));
-  return `data:image/png;base64,${png.toString('base64')}`;
-}
-
-async function wordmarkDataUri(): Promise<string> {
-  const png = await fs.readFile(path.join(process.cwd(), 'public/assets/otb-wordmark-820.png'));
-  return `data:image/png;base64,${png.toString('base64')}`;
+async function fetchAssetAsDataUri(origin: string, pathname: string): Promise<string> {
+  const res = await fetch(`${origin}${pathname}`, { cache: 'force-cache' });
+  if (!res.ok) throw new Error(`Asset fetch failed: ${pathname} → ${res.status}`);
+  const buf = Buffer.from(await res.arrayBuffer());
+  return `data:image/png;base64,${buf.toString('base64')}`;
 }
 
 // Google Fonts returns woff2 with a modern UA, which Satori doesn't
@@ -58,9 +54,16 @@ export default async function Image({ params }: { params: { token: string } }) {
     // keep defaults
   }
 
+  // Resolve the site origin from the request headers so we can fetch
+  // our own public assets (which aren't bundled into the lambda).
+  const h = await headers();
+  const host = h.get('host') ?? 'www.outtathebox.design';
+  const proto = h.get('x-forwarded-proto') ?? 'https';
+  const origin = `${proto}://${host}`;
+
   const [logomark, wordmark, chakra700, mono500] = await Promise.all([
-    logomarkDataUri(),
-    wordmarkDataUri(),
+    fetchAssetAsDataUri(origin, '/assets/otb-logomark-256.png'),
+    fetchAssetAsDataUri(origin, '/assets/otb-wordmark-820.png'),
     loadGoogleFont('Chakra Petch', 700),
     loadGoogleFont('JetBrains Mono', 500)
   ]);
