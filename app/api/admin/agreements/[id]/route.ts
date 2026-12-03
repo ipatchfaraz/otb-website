@@ -6,6 +6,22 @@ import { stampSignedPdf, type SigPositions } from '@/lib/stamp-signatures';
 
 type Ctx = { params: { id: string } };
 
+// Produces a readable share token like "al-quran-app-rebrand-x3k9p2m1":
+// a kebab-cased project slug (≤30 chars) + 8 random base36 chars,
+// collision-resistant enough for our volume (36^8 ≈ 2.8 trillion).
+function prettyShareToken(label: string): string {
+  const slug = label
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 30)
+    .replace(/-+$/, '');
+  const code = randomBytes(6).toString('base64url').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 8);
+  return slug ? `${slug}-${code}` : code;
+}
+
 // GET /api/admin/agreements/:id → full row (including signature data URL)
 export async function GET(_req: NextRequest, { params }: Ctx) {
   const unauth = await requireAdmin();
@@ -42,7 +58,7 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
   const action = typeof body.action === 'string' ? body.action : null;
 
   if (action === 'share') {
-    const token = existing.shareToken ?? randomBytes(16).toString('hex');
+    const token = existing.shareToken ?? prettyShareToken(existing.projectRef ?? existing.title);
     const updated = await prisma.agreement.update({
       where: { id: params.id },
       data: {
