@@ -77,14 +77,14 @@ export default async function Image({ params }: { params: { token: string } }) {
           flexDirection: 'column',
           justifyContent: 'space-between',
           background: '#0D0D0D',
-          padding: '72px 88px',
+          padding: '64px 72px',
           fontFamily: 'JetBrains Mono'
         }}
       >
         {/* Header row — wordmark already contains the diamond mark */}
         <div style={{ display: 'flex', alignItems: 'center', width: '100%' }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={wordmark} width={280} height={111} alt="Outta The Box" />
+          <img src={wordmark} width={200} height={79} alt="Outta The Box" />
           <div
             style={{
               display: 'flex',
