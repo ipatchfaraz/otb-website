@@ -1,0 +1,109 @@
+import { NextResponse, type NextRequest } from 'next/server';
+import { prisma } from '@/lib/prisma';
+import { requireAdmin } from '@/lib/require-admin';
+import { randomBytes } from 'crypto';
+
+type Ctx = { params: { id: string } };
+
+// GET /api/admin/agreements/:id → full row (including signature data URL)
+export async function GET(_req: NextRequest, { params }: Ctx) {
+  const unauth = await requireAdmin();
+  if (unauth) return unauth;
+  if (!prisma) return NextResponse.json({ error: 'NO_DB' }, { status: 503 });
+
+  const row = await prisma.agreement.findUnique({ where: { id: params.id } });
+  if (!row) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
+  return NextResponse.json({ agreement: row });
+}
+
+// PATCH /api/admin/agreements/:id
+// Supports:
+//  { action: "share" }    → mints a share token (if missing) + sets status="sent"
+//  { action: "revoke" }   → clears the share token, status="draft"
+//  { action: "archive" }  → status="archived"
+//  { action: "reset" }    → clears signature + reverts status (useful in dev)
+//  { title?, clientName?, clientCompany?, projectRef?, notes? } → edit metadata
+export async function PATCH(req: NextRequest, { params }: Ctx) {
+  const unauth = await requireAdmin();
+  if (unauth) return unauth;
+  if (!prisma) return NextResponse.json({ error: 'NO_DB' }, { status: 503 });
+
+  let body: Record<string, unknown>;
+  try {
+    body = (await req.json()) as Record<string, unknown>;
+  } catch {
+    return NextResponse.json({ error: 'INVALID_JSON' }, { status: 400 });
+  }
+
+  const existing = await prisma.agreement.findUnique({ where: { id: params.id } });
+  if (!existing) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
+
+  const action = typeof body.action === 'string' ? body.action : null;
+
+  if (action === 'share') {
+    const token = existing.shareToken ?? randomBytes(16).toString('hex');
+    const updated = await prisma.agreement.update({
+      where: { id: params.id },
+      data: {
+        shareToken: token,
+        status: existing.status === 'signed' ? existing.status : 'sent'
+      }
+    });
+    return NextResponse.json({ agreement: updated });
+  }
+
+  if (action === 'revoke') {
+    const updated = await prisma.agreement.update({
+      where: { id: params.id },
+      data: { shareToken: null, status: 'draft' }
+    });
+    return NextResponse.json({ agreement: updated });
+  }
+
+  if (action === 'archive') {
+    const updated = await prisma.agreement.update({
+      where: { id: params.id },
+      data: { status: 'archived' }
+    });
+    return NextResponse.json({ agreement: updated });
+  }
+
+  if (action === 'reset') {
+    const updated = await prisma.agreement.update({
+      where: { id: params.id },
+      data: {
+        signatureDataUrl: null,
+        signerName: null,
+        signerEmail: null,
+        signedAt: null,
+        signedIp: null,
+        signedUserAgent: null,
+        status: existing.shareToken ? 'sent' : 'draft'
+      }
+    });
+    return NextResponse.json({ agreement: updated });
+  }
+
+  // Metadata edit.
+  const data: Record<string, unknown> = {};
+  for (const k of ['title', 'clientName', 'clientCompany', 'projectRef', 'notes'] as const) {
+    if (typeof body[k] === 'string') data[k] = (body[k] as string).trim() || null;
+  }
+  if (!Object.keys(data).length) {
+    return NextResponse.json({ error: 'NO_FIELDS' }, { status: 400 });
+  }
+  const updated = await prisma.agreement.update({ where: { id: params.id }, data });
+  return NextResponse.json({ agreement: updated });
+}
+
+// DELETE /api/admin/agreements/:id
+export async function DELETE(_req: NextRequest, { params }: Ctx) {
+  const unauth = await requireAdmin();
+  if (unauth) return unauth;
+  if (!prisma) return NextResponse.json({ error: 'NO_DB' }, { status: 503 });
+
+  await prisma.agreement.delete({ where: { id: params.id } }).catch(() => null);
+  return NextResponse.json({ ok: true });
+}
+
+export const runtime = 'nodejs';

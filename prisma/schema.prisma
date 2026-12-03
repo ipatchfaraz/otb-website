@@ -4,7 +4,7 @@
 // or `npx prisma migrate deploy` (production).
 
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
   binaryTargets = ["native", "rhel-openssl-3.0.x"]
 }
 
@@ -14,12 +14,12 @@ datasource db {
 }
 
 model Project {
-  slug         String   @id
-  order        Int      @default(0)
-  discipline   String
-  line         String
-  tags         String[] // ["STRATEGY", "IDENTITY", "PACKAGING"]
-  coverImage   String   // work-grid cover URL (absolute or /images/... path)
+  slug       String   @id
+  order      Int      @default(0)
+  discipline String
+  line       String
+  tags       String[] // ["STRATEGY", "IDENTITY", "PACKAGING"]
+  coverImage String // work-grid cover URL (absolute or /images/... path)
 
   // Case study fields
   caseLabel    String
@@ -29,43 +29,43 @@ model Project {
   sector       String
   scope        String
   year         String
-  brief        String   @db.Text
-  problemHead  String   @db.Text
-  problemBody  String   @db.Text
-  digBody      String   @db.Text
-  insight      String   @db.Text
-  leapHead     String   @db.Text
-  leapBody     String   @db.Text
-  solutionBody String   @db.Text
-  payoff       String   @db.Text
+  brief        String @db.Text
+  problemHead  String @db.Text
+  problemBody  String @db.Text
+  digBody      String @db.Text
+  insight      String @db.Text
+  leapHead     String @db.Text
+  leapBody     String @db.Text
+  solutionBody String @db.Text
+  payoff       String @db.Text
   heroImg      String
-  gallery      Json?    // Gallery[] — see lib/case-studies.ts
+  gallery      Json? // Gallery[] — see lib/case-studies.ts
 
-  published    Boolean  @default(true)
+  published Boolean  @default(true)
   // True on projects that show in the homepage FEATURED WORK strip.
-  featured     Boolean  @default(false)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  featured  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([published, order])
   @@index([featured, order])
 }
 
 model JournalEntry {
-  log       String   @id // "01", "02", ...
-  slug      String   @unique
-  category  String
-  readMin   String   // "6 MIN READ"
-  date      String   // "2026.02.11" — kept as string for prototype fidelity
-  author    String
+  log        String   @id // "01", "02", ...
+  slug       String   @unique
+  category   String
+  readMin    String // "6 MIN READ"
+  date       String // "2026.02.11" — kept as string for prototype fidelity
+  author     String
   authorRole String
-  thumb     String?
-  title     String
-  dek       String   @db.Text
-  body      Json     // Block[] { t: 'p'|'h'|'quote'|'list', v: string | string[] }
-  published Boolean  @default(true)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  thumb      String?
+  title      String
+  dek        String   @db.Text
+  body       Json // Block[] { t: 'p'|'h'|'quote'|'list', v: string | string[] }
+  published  Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 }
 
 // Marks in the Logo Vault. Admin can add / remove / reorder from the
@@ -129,4 +129,51 @@ model Lead {
   createdAt      DateTime  @default(now())
   resendSyncedAt DateTime?
   resendError    String?
+}
+
+// Client Project Portal — agreements & proposals uploaded by the admin,
+// shareable via a public /sign/<token> link, signed with a drawn
+// signature on a canvas. The signed PNG + audit trail lives on this row.
+model Agreement {
+  id            String  @id @default(cuid())
+  // "agreement" | "proposal" — proposals are view-only (signed = false)
+  // while agreements can be sent for signature.
+  kind          String  @default("agreement")
+  title         String // "Al-Quran App Agreement"
+  clientName    String // "Yemin Sajid"
+  clientCompany String? // "Greentech Apps Foundation"
+  projectRef    String? // internal label — "Al-Quran App Rebrand"
+
+  // Uploaded source PDF (Vercel Blob URL + original filename).
+  fileUrl  String
+  fileName String
+
+  // Public share token — cuid, used in /sign/<token>. Null = not yet
+  // shareable (admin may upload and keep internal).
+  shareToken String? @unique
+
+  // "draft" | "sent" | "viewed" | "signed" | "archived"
+  status String @default("draft")
+
+  // Signature capture (set by the public sign endpoint).
+  signatureDataUrl String?   @db.Text // data:image/png;base64,...
+  signerName       String?
+  signerEmail      String?
+  signedAt         DateTime?
+  signedIp         String?
+  signedUserAgent  String?   @db.Text
+
+  // View audit.
+  firstViewedAt DateTime?
+  lastViewedAt  DateTime?
+  viewCount     Int       @default(0)
+
+  // Free-form admin notes — not shown to client.
+  notes String? @db.Text
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status, updatedAt])
+  @@index([kind, updatedAt])
 }

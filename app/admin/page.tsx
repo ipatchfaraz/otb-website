@@ -23,6 +23,8 @@ export default async function AdminDashboard() {
   // if the vault hasn't been seeded from the admin yet).
   const logoDbCount = prisma ? await prisma.logo.count().catch(() => 0) : 0;
   const lCount = String(logoDbCount || 63).padStart(2, '0');
+  const agreementCount = prisma ? await prisma.agreement.count().catch(() => 0) : 0;
+  const aCount = String(agreementCount).padStart(2, '0');
   // Show the one-shot seed button when the DB is configured but empty.
   const dbConfigured = !!prisma;
   const dbEmpty =
@@ -91,6 +93,23 @@ export default async function AdminDashboard() {
           <rect x={13.5} y={3.5} width={7} height={7} />
           <rect x={3.5} y={13.5} width={7} height={7} />
           <rect x={13.5} y={13.5} width={7} height={7} />
+        </svg>
+      )
+    },
+    {
+      tag: 'MODULE_05',
+      title: 'AGREEMENTS',
+      desc: 'Upload agreements and proposals, share signing links with clients, collect signatures in-browser. Admin-only.',
+      count: `${aCount} DOCUMENTS`,
+      href: '/admin/agreements',
+      viewHref: '/admin/agreements',
+      icon: (
+        <svg width={34} height={34} viewBox="0 0 24 24" fill="none" stroke={colors.yellow} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
+          <path d="M6 3h9l3 3v15H6z" />
+          <path d="M15 3v3h3" />
+          <path d="M8.5 11h7" />
+          <path d="M8.5 14h7" />
+          <path d="M8.5 17h4" />
         </svg>
       )
     }
