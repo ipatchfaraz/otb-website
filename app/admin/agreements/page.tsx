@@ -263,7 +263,29 @@ function UploadForm({ onDone }: { onDone: () => void }) {
         </div>
         <div>
           <div style={labelStyle}>PDF File</div>
-          <input type="file" accept="application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} style={{ ...inputStyle, padding: 8 }} />
+          <input
+            type="file"
+            accept="application/pdf"
+            onChange={(e) => {
+              const f = e.target.files?.[0] ?? null;
+              setFile(f);
+              if (f) {
+                // Parse "Agreement | Al-Quran App Rebranding.pdf" style names.
+                const base = f.name.replace(/\.pdf$/i, '').trim();
+                const parts = base.split(/\s*[|–—\-:]\s*/).filter(Boolean);
+                const first = parts[0] ?? '';
+                const rest = parts.slice(1).join(' - ').trim() || base;
+                let inferredKind: 'agreement' | 'proposal' = kind;
+                if (/^(agreement|contract|retainer|sow)$/i.test(first)) inferredKind = 'agreement';
+                else if (/^proposal$/i.test(first)) inferredKind = 'proposal';
+                if (inferredKind !== kind) setKind(inferredKind);
+                const prettyProject = rest.replace(/\s+/g, ' ').trim();
+                if (!title) setTitle(`${prettyProject} ${inferredKind === 'agreement' ? 'Agreement' : 'Proposal'}`);
+                if (!projectRef) setProjectRef(prettyProject);
+              }
+            }}
+            style={{ ...inputStyle, padding: 8 }}
+          />
         </div>
       </div>
       <div>
