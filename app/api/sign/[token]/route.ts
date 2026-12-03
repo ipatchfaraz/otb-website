@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { stampSignedPdf } from '@/lib/stamp-signatures';
+import { stampSignedPdf, type SigPositions } from '@/lib/stamp-signatures';
 
 // Public endpoints for the client-facing /sign/<token> page.
 // No auth — the token itself is the credential.
@@ -127,7 +127,8 @@ export async function POST(req: NextRequest, { params }: Ctx) {
         providerSignedAt: updated.providerSignedAt,
         clientSignatureDataUrl: updated.signatureDataUrl,
         clientSignerName: updated.signerName,
-        clientSignedAt: updated.signedAt
+        clientSignedAt: updated.signedAt,
+        positions: (updated.signaturePositions as SigPositions | null) ?? null
       });
       await prisma.agreement.update({ where: { id: updated.id }, data: { signedFileUrl } });
     } catch (e) {

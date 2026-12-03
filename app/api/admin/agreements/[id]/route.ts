@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAdmin } from '@/lib/require-admin';
 import { randomBytes } from 'crypto';
-import { stampSignedPdf } from '@/lib/stamp-signatures';
+import { stampSignedPdf, type SigPositions } from '@/lib/stamp-signatures';
 
 type Ctx = { params: { id: string } };
 
@@ -69,6 +69,18 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
     return NextResponse.json({ agreement: updated });
   }
 
+  if (action === 'setPositions') {
+    const raw = body.positions as unknown;
+    if (raw !== null && typeof raw !== 'object') {
+      return NextResponse.json({ error: 'INVALID_POSITIONS' }, { status: 400 });
+    }
+    const updated = await prisma.agreement.update({
+      where: { id: params.id },
+      data: { signaturePositions: raw as never }
+    });
+    return NextResponse.json({ agreement: updated });
+  }
+
   if (action === 'stamp') {
     if (
       !existing.providerSignatureDataUrl ||
@@ -90,7 +102,8 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
         providerSignedAt: existing.providerSignedAt,
         clientSignatureDataUrl: existing.signatureDataUrl,
         clientSignerName: existing.signerName,
-        clientSignedAt: existing.signedAt
+        clientSignedAt: existing.signedAt,
+        positions: (existing.signaturePositions as SigPositions | null) ?? null
       });
       const updated = await prisma.agreement.update({ where: { id: params.id }, data: { signedFileUrl } });
       return NextResponse.json({ agreement: updated });

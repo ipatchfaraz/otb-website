@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter, useParams } from 'next/navigation';
 import AdminHeader from '@/components/AdminHeader';
 import PdfCoverPreview from '@/components/PdfCoverPreview';
+import PdfZonePlacer, { type SigPositions } from '@/components/PdfZonePlacer';
 import { colors, fonts } from '@/lib/tokens';
 
 type Agreement = {
@@ -16,6 +17,7 @@ type Agreement = {
   fileUrl: string;
   fileName: string;
   signedFileUrl: string | null;
+  signaturePositions: SigPositions | null;
   shareToken: string | null;
   status: string;
   signatureDataUrl: string | null;
@@ -116,6 +118,12 @@ export default function AgreementDetail() {
           <StatCard label="SIGNED" value={row.signedAt ? new Date(row.signedAt).toLocaleDateString() : '—'} sub={row.signerName ?? undefined} />
           <StatCard label="UPDATED" value={new Date(row.updatedAt).toLocaleDateString()} />
         </div>
+
+        {/* Signature-zone placement — tap on the PDF pages to set where
+            each party's signature will be stamped. */}
+        {row.kind === 'agreement' && (
+          <ZonePlacerBlock row={row} onDone={load} />
+        )}
 
         {/* Provider signature — OTB signs BEFORE sharing with the client. */}
         {row.kind === 'agreement' && (
@@ -253,6 +261,37 @@ function StatCard({ label, value, sub, tint }: { label: string; value: string; s
       <div style={{ fontFamily: fonts.mono, fontSize: 9, letterSpacing: '0.22em', color: '#666', marginBottom: 8 }}>{label}</div>
       <div style={{ fontFamily: fonts.display, fontSize: 22, color: tint ?? '#fff', letterSpacing: '0.02em' }}>{value}</div>
       {sub && <div style={{ fontFamily: fonts.mono, fontSize: 10, color: '#777', marginTop: 6 }}>{sub}</div>}
+    </div>
+  );
+}
+
+function ZonePlacerBlock({ row, onDone }: { row: Agreement; onDone: () => void | Promise<void> }) {
+  const [positions, setPositions] = useState<SigPositions>(row.signaturePositions ?? {});
+  const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
+  async function save(next: SigPositions) {
+    setPositions(next);
+    setBusy(true);
+    try {
+      await fetch(`/api/admin/agreements/${row.id}`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'setPositions', positions: next })
+      });
+      setSaved(true);
+      setTimeout(() => setSaved(false), 1200);
+      await onDone();
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div style={{ border: '1px solid #2A2A2A', background: '#0A0A0A', marginTop: 20, padding: 18, display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+        <div style={{ fontFamily: fonts.mono, fontSize: 10, letterSpacing: '0.22em', color: colors.yellow }}>SIGNATURE ZONES</div>
+        <div style={{ fontFamily: fonts.mono, fontSize: 10, color: busy ? '#888' : saved ? '#3BD16F' : '#555' }}>{busy ? 'SAVING…' : saved ? 'SAVED ✓' : 'click → save'}</div>
+      </div>
+      <PdfZonePlacer url={row.fileUrl} positions={positions} onChange={save} />
     </div>
   );
 }

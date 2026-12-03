@@ -151,6 +151,13 @@ model Agreement {
   // parties have signed, with both signatures drawn onto the last page.
   signedFileUrl String?
 
+  // Signature placement zones chosen by the admin by tapping on the PDF
+  // (DocuSign style). Stored as JSON so we can change the shape later
+  // without a migration: { provider?: {page, xR, yR, wR, hR}, client?: {...} }
+  // Coordinates are RATIOS of the page width/height (0..1) so they're
+  // resolution-independent. page is 1-indexed.
+  signaturePositions Json?
+
   // Public share token — cuid, used in /sign/<token>. Null = not yet
   // shareable (admin may upload and keep internal).
   shareToken String? @unique
