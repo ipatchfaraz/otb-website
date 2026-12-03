@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useParams } from 'next/navigation';
 import AdminHeader from '@/components/AdminHeader';
@@ -28,6 +28,9 @@ type Agreement = {
   notes: string | null;
   createdAt: string;
   updatedAt: string;
+  providerSignerName: string | null;
+  providerSignedAt: string | null;
+  providerSignatureDataUrl: string | null;
 };
 
 export default function AgreementDetail() {
@@ -112,9 +115,19 @@ export default function AgreementDetail() {
           <StatCard label="UPDATED" value={new Date(row.updatedAt).toLocaleDateString()} />
         </div>
 
+        {/* Provider signature — OTB signs BEFORE sharing with the client. */}
+        {row.kind === 'agreement' && (
+          <ProviderSignBlock row={row} onDone={load} />
+        )}
+
         {/* Share bar */}
         <div style={{ border: '1px solid #2A2A2A', background: '#0A0A0A', marginTop: 20, padding: 18, display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div style={{ fontFamily: fonts.mono, fontSize: 10, letterSpacing: '0.2em', color: colors.yellow }}>SHARE WITH CLIENT</div>
+          {row.kind === 'agreement' && !row.providerSignedAt && (
+            <div style={{ fontFamily: fonts.mono, fontSize: 11, color: '#E5D23A', lineHeight: 1.6 }}>
+              ⚠ Tip: sign as the service provider above before sharing — so the client sees it countersigned.
+            </div>
+          )}
           {shareUrl ? (
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
               <code style={{ flex: '1 1 320px', background: '#000', border: '1px solid #2A2A2A', padding: '10px 12px', fontFamily: fonts.mono, fontSize: 12, color: '#D0D0D0', wordBreak: 'break-all' }}>
@@ -212,6 +225,150 @@ function StatCard({ label, value, sub, tint }: { label: string; value: string; s
       <div style={{ fontFamily: fonts.mono, fontSize: 9, letterSpacing: '0.22em', color: '#666', marginBottom: 8 }}>{label}</div>
       <div style={{ fontFamily: fonts.display, fontSize: 22, color: tint ?? '#fff', letterSpacing: '0.02em' }}>{value}</div>
       {sub && <div style={{ fontFamily: fonts.mono, fontSize: 10, color: '#777', marginTop: 6 }}>{sub}</div>}
+    </div>
+  );
+}
+
+function ProviderSignBlock({ row, onDone }: { row: Agreement; onDone: () => void | Promise<void> }) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const drawingRef = useRef(false);
+  const lastRef = useRef<{ x: number; y: number } | null>(null);
+  const [hasInk, setHasInk] = useState(false);
+  const [signerName, setSignerName] = useState('Muhammed Faraz Faizal');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const showForm = !row.providerSignedAt;
+
+  useEffect(() => {
+    if (!showForm) return;
+    const c = canvasRef.current;
+    if (!c) return;
+    const resize = () => {
+      const rect = c.getBoundingClientRect();
+      c.width = rect.width * 2;
+      c.height = rect.height * 2;
+      const ctx = c.getContext('2d');
+      if (!ctx) return;
+      ctx.scale(2, 2);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#111';
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, c.width, c.height);
+    };
+    resize();
+    window.addEventListener('resize', resize);
+    return () => window.removeEventListener('resize', resize);
+  }, [showForm]);
+
+  function pos(e: React.PointerEvent<HTMLCanvasElement>) {
+    const c = canvasRef.current!;
+    const r = c.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+  function start(e: React.PointerEvent<HTMLCanvasElement>) {
+    e.preventDefault();
+    const c = canvasRef.current!;
+    c.setPointerCapture(e.pointerId);
+    drawingRef.current = true;
+    lastRef.current = pos(e);
+  }
+  function move(e: React.PointerEvent<HTMLCanvasElement>) {
+    if (!drawingRef.current) return;
+    const ctx = canvasRef.current?.getContext('2d');
+    if (!ctx || !lastRef.current) return;
+    const p = pos(e);
+    ctx.beginPath();
+    ctx.moveTo(lastRef.current.x, lastRef.current.y);
+    ctx.lineTo(p.x, p.y);
+    ctx.stroke();
+    lastRef.current = p;
+    if (!hasInk) setHasInk(true);
+  }
+  function end() {
+    drawingRef.current = false;
+    lastRef.current = null;
+  }
+  function clearCanvas() {
+    const c = canvasRef.current;
+    if (!c) return;
+    const ctx = c.getContext('2d');
+    if (!ctx) return;
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, c.width, c.height);
+    setHasInk(false);
+  }
+  async function submit() {
+    const c = canvasRef.current;
+    if (!c || !hasInk || !signerName.trim()) return;
+    setBusy(true); setErr(null);
+    try {
+      const dataUrl = c.toDataURL('image/png');
+      const res = await fetch(`/api/admin/agreements/${row.id}/sign-provider`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ signerName: signerName.trim(), signatureDataUrl: dataUrl })
+      });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? 'SIGN_FAILED');
+      await onDone();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'SIGN_FAILED');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div style={{ border: `1px solid ${row.providerSignedAt ? '#26402A' : '#3A3300'}`, background: row.providerSignedAt ? 'rgba(59,209,111,0.05)' : 'rgba(255,229,0,0.04)', marginTop: 20, padding: 18, display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div style={{ fontFamily: fonts.mono, fontSize: 10, letterSpacing: '0.22em', color: row.providerSignedAt ? '#3BD16F' : colors.yellow }}>
+        {row.providerSignedAt ? '✓ SIGNED AS SERVICE PROVIDER' : 'SIGN AS SERVICE PROVIDER (OTB)'}
+      </div>
+      {row.providerSignedAt && row.providerSignatureDataUrl ? (
+        <div style={{ display: 'flex', gap: 18, alignItems: 'center', flexWrap: 'wrap' }}>
+          <div style={{ background: '#fff', padding: 8, maxWidth: 260 }}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={row.providerSignatureDataUrl} alt="provider signature" style={{ width: '100%', display: 'block' }} />
+          </div>
+          <div style={{ fontFamily: fonts.mono, fontSize: 11, color: '#C0C0C0', lineHeight: 1.7 }}>
+            <div><span style={{ color: '#666' }}>Signer</span><br />{row.providerSignerName}</div>
+            <div style={{ marginTop: 8 }}><span style={{ color: '#666' }}>Signed at</span><br />{new Date(row.providerSignedAt).toLocaleString()}</div>
+          </div>
+        </div>
+      ) : (
+        <>
+          <div style={{ fontFamily: fonts.body, fontSize: 13, color: '#C0C0C0', lineHeight: 1.6 }}>
+            Sign here first — your signature will appear on the client's signing page, so they see it already countersigned.
+          </div>
+          <div>
+            <div style={{ fontFamily: fonts.mono, fontSize: 10, letterSpacing: '0.2em', color: '#888', marginBottom: 6 }}>FULL NAME</div>
+            <input value={signerName} onChange={(e) => setSignerName(e.target.value)} style={{ background: '#000', border: '1px solid #2A2A2A', color: '#fff', padding: '10px 12px', fontSize: 14, width: '100%', fontFamily: 'inherit' }} />
+          </div>
+          <div style={{ background: '#fff', border: '1px solid #2A2A2A', position: 'relative' }}>
+            <canvas
+              ref={canvasRef}
+              onPointerDown={start}
+              onPointerMove={move}
+              onPointerUp={end}
+              onPointerCancel={end}
+              onPointerLeave={end}
+              style={{ display: 'block', width: '100%', height: 160, touchAction: 'none', cursor: 'crosshair' }}
+            />
+            {!hasInk && (
+              <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none', color: '#BBB', fontSize: 13, fontStyle: 'italic' }}>
+                Draw your signature here
+              </div>
+            )}
+          </div>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+            <button onClick={clearCanvas} disabled={busy} style={btnGhost}>CLEAR</button>
+            <button onClick={submit} disabled={busy || !hasInk || !signerName.trim()} style={{ ...btnYellow, opacity: busy || !hasInk || !signerName.trim() ? 0.5 : 1 }}>
+              {busy ? 'SIGNING…' : 'SIGN & LOCK'}
+            </button>
+          </div>
+          {err && <div style={{ color: '#E5484D', fontFamily: fonts.mono, fontSize: 11 }}>{err}</div>}
+        </>
+      )}
     </div>
   );
 }

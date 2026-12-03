@@ -40,7 +40,10 @@ export async function GET(req: NextRequest, { params }: Ctx) {
       status: row.status,
       signedAt: row.signedAt,
       signerName: row.signerName,
-      signatureDataUrl: row.status === 'signed' ? row.signatureDataUrl : null
+      signatureDataUrl: row.status === 'signed' ? row.signatureDataUrl : null,
+      providerSignerName: row.providerSignerName,
+      providerSignedAt: row.providerSignedAt,
+      providerSignatureDataUrl: row.providerSignatureDataUrl
     }
   });
 }

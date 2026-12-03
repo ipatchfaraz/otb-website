@@ -15,6 +15,9 @@ type Agreement = {
   signedAt: string | null;
   signerName: string | null;
   signatureDataUrl: string | null;
+  providerSignerName: string | null;
+  providerSignedAt: string | null;
+  providerSignatureDataUrl: string | null;
 };
 
 export default function SignPage() {
@@ -77,20 +80,44 @@ export default function SignPage() {
       </section>
 
       <section style={{ padding: '18px 24px 40px', maxWidth: 1100, margin: '0 auto', width: '100%' }}>
-        {/* Document */}
+        {/* Document — A4 aspect, action bar on top. Mobile Safari can't
+            render PDFs in an iframe, so give it a prominent "VIEW PDF"
+            card instead of an empty black box. */}
         <div style={{ border: '1px solid #222', background: '#0A0A0A', marginBottom: 24 }}>
-          <div style={{ padding: '10px 14px', borderBottom: '1px solid #222', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div style={{ fontSize: 10, letterSpacing: '0.2em', color: '#888' }}>{agreement.fileName}</div>
-            <a href={agreement.fileUrl} target="_blank" rel="noopener noreferrer" style={{ fontSize: 10, letterSpacing: '0.18em', color: '#FFE500', textDecoration: 'none' }}>
-              OPEN IN NEW TAB ↗
-            </a>
+          <div style={{ padding: '12px 16px', borderBottom: '1px solid #222', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+            <div style={{ fontSize: 10, letterSpacing: '0.2em', color: '#888', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{agreement.fileName}</div>
+            <div style={{ display: 'flex', gap: 10 }}>
+              <a href={agreement.fileUrl} target="_blank" rel="noopener noreferrer" style={{ fontSize: 10, letterSpacing: '0.18em', color: '#FFE500', textDecoration: 'none', border: '1px solid #3A3300', padding: '8px 12px' }}>
+                OPEN ↗
+              </a>
+              <a href={agreement.fileUrl} download={agreement.fileName} style={{ fontSize: 10, letterSpacing: '0.18em', color: '#C0C0C0', textDecoration: 'none', border: '1px solid #2A2A2A', padding: '8px 12px' }}>
+                DOWNLOAD
+              </a>
+            </div>
           </div>
-          <iframe
-            src={agreement.fileUrl}
-            title={agreement.fileName}
-            style={{ width: '100%', height: 'min(80vh, 720px)', border: 'none', background: '#1A1A1A' }}
-          />
+          <PdfEmbed url={agreement.fileUrl} name={agreement.fileName} />
         </div>
+
+        {/* Provider (OTB) countersignature — shown BEFORE the client
+            signing panel so the client sees it's already signed on our
+            end before they sign. */}
+        {agreement.providerSignatureDataUrl && agreement.providerSignerName && (
+          <div style={{ border: '1px solid #222', background: '#0A0A0A', padding: 18, marginBottom: 24 }}>
+            <div style={{ fontSize: 10, letterSpacing: '0.22em', color: '#999', marginBottom: 10 }}>SIGNED BY SERVICE PROVIDER</div>
+            <div style={{ display: 'flex', gap: 18, alignItems: 'center', flexWrap: 'wrap' }}>
+              <div style={{ background: '#fff', padding: 8, maxWidth: 260 }}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={agreement.providerSignatureDataUrl} alt="provider signature" style={{ width: '100%', display: 'block' }} />
+              </div>
+              <div style={{ fontSize: 13, color: '#C0C0C0', lineHeight: 1.6 }}>
+                <strong style={{ color: '#fff' }}>{agreement.providerSignerName}</strong><br />
+                <span style={{ color: '#888', fontSize: 11 }}>
+                  Outta The Box · {agreement.providerSignedAt ? new Date(agreement.providerSignedAt).toLocaleString() : ''}
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Signed view */}
         {done && agreement.signatureDataUrl ? (
@@ -327,6 +354,51 @@ function SignForm(props: {
         {busy ? 'SUBMITTING…' : 'SIGN & SUBMIT'}
       </button>
     </form>
+  );
+}
+
+function PdfEmbed({ url, name }: { url: string; name: string }) {
+  const [isMobile, setIsMobile] = useState(false);
+  useEffect(() => {
+    // iOS Safari + most mobile browsers refuse to render application/pdf
+    // inside an iframe; they show an empty box. Detect and show a card
+    // with a big tap-to-open button instead.
+    const ua = navigator.userAgent;
+    setIsMobile(/iPhone|iPad|iPod|Android/i.test(ua));
+  }, []);
+  if (isMobile) {
+    return (
+      <a
+        href={url}
+        target="_blank"
+        rel="noopener noreferrer"
+        style={{
+          display: 'block',
+          padding: '40px 20px',
+          background: '#1A1A1A',
+          color: '#FFE500',
+          textDecoration: 'none',
+          textAlign: 'center',
+          fontSize: 13,
+          letterSpacing: '0.18em'
+        }}
+      >
+        <div style={{ fontSize: 42, marginBottom: 10, color: '#FFE500' }}>⇪</div>
+        <div style={{ fontWeight: 700 }}>TAP TO VIEW PDF</div>
+        <div style={{ color: '#888', fontSize: 11, marginTop: 8, letterSpacing: '0.1em' }}>{name}</div>
+        <div style={{ color: '#555', fontSize: 10, marginTop: 20, letterSpacing: '0.1em' }}>opens in your PDF viewer</div>
+      </a>
+    );
+  }
+  // Desktop: inline iframe with A4-ish aspect ratio.
+  return (
+    <div style={{ background: '#1A1A1A', aspectRatio: '1 / 1.414', maxHeight: 'min(85vh, 1100px)' }}>
+      <iframe
+        src={`${url}#view=FitH`}
+        title={name}
+        style={{ width: '100%', height: '100%', border: 'none', background: '#1A1A1A' }}
+      />
+    </div>
   );
 }
 

@@ -163,6 +163,13 @@ model Agreement {
   signedIp         String?
   signedUserAgent  String?   @db.Text
 
+  // Provider (OTB) counter-signature — set from the admin detail page
+  // BEFORE the share link goes out, so the client sees it already signed.
+  providerSignatureDataUrl String?   @db.Text
+  providerSignerName       String?
+  providerSignedAt         DateTime?
+  providerSignedIp         String?
+
   // View audit.
   firstViewedAt DateTime?
   lastViewedAt  DateTime?
