@@ -15,6 +15,7 @@ type Agreement = {
   projectRef: string | null;
   fileUrl: string;
   fileName: string;
+  signedFileUrl: string | null;
   shareToken: string | null;
   status: string;
   signatureDataUrl: string | null;
@@ -64,7 +65,7 @@ export default function AgreementDetail() {
     }
   }
 
-  async function doAction(action: 'share' | 'revoke' | 'archive' | 'reset') {
+  async function doAction(action: 'share' | 'revoke' | 'archive' | 'reset' | 'stamp') {
     setBusy(true);
     try {
       const res = await fetch(`/api/admin/agreements/${id}`, {
@@ -206,7 +207,17 @@ export default function AgreementDetail() {
           </div>
         </div>
 
-        <div style={{ marginTop: 22, display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+        <div style={{ marginTop: 22, display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+          {row.signedFileUrl && (
+            <a href={row.signedFileUrl} download style={{ ...btnYellow, textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}>
+              DOWNLOAD SIGNED PDF ↓
+            </a>
+          )}
+          {!row.signedFileUrl && row.status === 'signed' && row.providerSignedAt && (
+            <button onClick={() => doAction('stamp')} disabled={busy} style={btnYellow}>
+              GENERATE SIGNED PDF
+            </button>
+          )}
           <button onClick={() => doAction('archive')} disabled={busy || row.status === 'archived'} style={btnGhost}>ARCHIVE</button>
           <button onClick={doDelete} disabled={busy} style={{ ...btnGhost, color: '#E5484D', borderColor: '#3A2020' }}>DELETE</button>
         </div>

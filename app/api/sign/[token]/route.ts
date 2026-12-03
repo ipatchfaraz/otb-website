@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { stampSignedPdf } from '@/lib/stamp-signatures';
 
 // Public endpoints for the client-facing /sign/<token> page.
 // No auth — the token itself is the credential.
@@ -37,6 +38,7 @@ export async function GET(req: NextRequest, { params }: Ctx) {
       projectRef: row.projectRef,
       fileUrl: row.fileUrl,
       fileName: row.fileName,
+      signedFileUrl: row.signedFileUrl,
       status: row.status,
       signedAt: row.signedAt,
       signerName: row.signerName,
@@ -102,9 +104,41 @@ export async function POST(req: NextRequest, { params }: Ctx) {
     }
   });
 
+  // If the provider has already signed, stamp both signatures onto the
+  // original PDF and store the signed copy's URL. Non-fatal — the row
+  // is still "signed" in the DB even if stamping fails; the admin can
+  // retry later.
+  let signedFileUrl: string | null = updated.signedFileUrl;
+  if (
+    updated.providerSignatureDataUrl &&
+    updated.providerSignerName &&
+    updated.providerSignedAt &&
+    updated.signatureDataUrl &&
+    updated.signerName &&
+    updated.signedAt
+  ) {
+    try {
+      signedFileUrl = await stampSignedPdf({
+        originalPdfUrl: updated.fileUrl,
+        originalFileName: updated.fileName,
+        title: updated.title,
+        providerSignatureDataUrl: updated.providerSignatureDataUrl,
+        providerSignerName: updated.providerSignerName,
+        providerSignedAt: updated.providerSignedAt,
+        clientSignatureDataUrl: updated.signatureDataUrl,
+        clientSignerName: updated.signerName,
+        clientSignedAt: updated.signedAt
+      });
+      await prisma.agreement.update({ where: { id: updated.id }, data: { signedFileUrl } });
+    } catch (e) {
+      console.error('stampSignedPdf failed', e);
+    }
+  }
+
   return NextResponse.json({
     ok: true,
-    signedAt: updated.signedAt
+    signedAt: updated.signedAt,
+    signedFileUrl
   });
 }
 

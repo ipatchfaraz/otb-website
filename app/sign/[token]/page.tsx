@@ -12,6 +12,7 @@ type Agreement = {
   projectRef: string | null;
   fileUrl: string;
   fileName: string;
+  signedFileUrl: string | null;
   status: string;
   signedAt: string | null;
   signerName: string | null;
@@ -128,6 +129,26 @@ export default function SignPage() {
             <p style={{ color: '#888', fontSize: 12, marginTop: 14, lineHeight: 1.6 }}>
               A copy is on file with Outta The Box. You can close this tab — we’ll be in touch.
             </p>
+            {agreement.signedFileUrl && (
+              <a
+                href={agreement.signedFileUrl}
+                download
+                style={{
+                  display: 'inline-block',
+                  marginTop: 16,
+                  padding: '14px 22px',
+                  background: '#FFE500',
+                  color: '#000',
+                  textDecoration: 'none',
+                  fontSize: 11,
+                  letterSpacing: '0.22em',
+                  fontWeight: 700,
+                  textTransform: 'uppercase'
+                }}
+              >
+                DOWNLOAD SIGNED PDF ↓
+              </a>
+            )}
           </div>
         ) : agreement.kind === 'proposal' ? (
           <div style={{ border: '1px solid #222', background: '#0A0A0A', padding: 22 }}>

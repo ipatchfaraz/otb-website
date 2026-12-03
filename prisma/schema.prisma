@@ -147,6 +147,9 @@ model Agreement {
   // Uploaded source PDF (Vercel Blob URL + original filename).
   fileUrl  String
   fileName String
+  // Signed-and-stamped PDF — produced server-side by pdf-lib once both
+  // parties have signed, with both signatures drawn onto the last page.
+  signedFileUrl String?
 
   // Public share token — cuid, used in /sign/<token>. Null = not yet
   // shareable (admin may upload and keep internal).

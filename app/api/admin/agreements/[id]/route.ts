@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAdmin } from '@/lib/require-admin';
 import { randomBytes } from 'crypto';
+import { stampSignedPdf } from '@/lib/stamp-signatures';
 
 type Ctx = { params: { id: string } };
 
@@ -66,6 +67,36 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
       data: { status: 'archived' }
     });
     return NextResponse.json({ agreement: updated });
+  }
+
+  if (action === 'stamp') {
+    if (
+      !existing.providerSignatureDataUrl ||
+      !existing.providerSignerName ||
+      !existing.providerSignedAt ||
+      !existing.signatureDataUrl ||
+      !existing.signerName ||
+      !existing.signedAt
+    ) {
+      return NextResponse.json({ error: 'NOT_FULLY_SIGNED' }, { status: 400 });
+    }
+    try {
+      const signedFileUrl = await stampSignedPdf({
+        originalPdfUrl: existing.fileUrl,
+        originalFileName: existing.fileName,
+        title: existing.title,
+        providerSignatureDataUrl: existing.providerSignatureDataUrl,
+        providerSignerName: existing.providerSignerName,
+        providerSignedAt: existing.providerSignedAt,
+        clientSignatureDataUrl: existing.signatureDataUrl,
+        clientSignerName: existing.signerName,
+        clientSignedAt: existing.signedAt
+      });
+      const updated = await prisma.agreement.update({ where: { id: params.id }, data: { signedFileUrl } });
+      return NextResponse.json({ agreement: updated });
+    } catch (e) {
+      return NextResponse.json({ error: e instanceof Error ? e.message : 'STAMP_FAILED' }, { status: 500 });
+    }
   }
 
   if (action === 'reset') {
