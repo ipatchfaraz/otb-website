@@ -230,9 +230,9 @@ export default function AgreementDetail() {
               DOWNLOAD SIGNED PDF ↓
             </a>
           )}
-          {row.status === 'signed' && row.providerSignedAt && !row.signedFileUrl && (
-            <button onClick={() => doAction('stamp')} disabled={busy} style={btnYellow}>
-              GENERATE SIGNED PDF
+          {row.status === 'signed' && row.providerSignedAt && (
+            <button onClick={() => doAction('stamp')} disabled={busy} style={row.signedFileUrl ? btnGhost : btnYellow}>
+              {row.signedFileUrl ? 'REGENERATE SIGNED PDF' : 'GENERATE SIGNED PDF'}
             </button>
           )}
           <button onClick={() => doAction('archive')} disabled={busy || row.status === 'archived'} style={btnGhost}>ARCHIVE</button>
