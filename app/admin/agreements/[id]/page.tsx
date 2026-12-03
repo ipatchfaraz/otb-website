@@ -221,9 +221,9 @@ export default function AgreementDetail() {
               DOWNLOAD SIGNED PDF ↓
             </a>
           )}
-          {!row.signedFileUrl && row.status === 'signed' && row.providerSignedAt && (
-            <button onClick={() => doAction('stamp')} disabled={busy} style={btnYellow}>
-              GENERATE SIGNED PDF
+          {row.status === 'signed' && row.providerSignedAt && (
+            <button onClick={() => doAction('stamp')} disabled={busy} style={row.signedFileUrl ? btnGhost : btnYellow}>
+              {row.signedFileUrl ? 'REGENERATE WITH ZONES' : 'GENERATE SIGNED PDF'}
             </button>
           )}
           <button onClick={() => doAction('archive')} disabled={busy || row.status === 'archived'} style={btnGhost}>ARCHIVE</button>
