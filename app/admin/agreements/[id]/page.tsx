@@ -151,16 +151,22 @@ export default function AgreementDetail() {
           )}
         </div>
 
-        {/* PDF preview + signature panel */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr)', gap: 20, marginTop: 20 }}>
-          <div style={{ border: '1px solid #2A2A2A', background: '#0A0A0A', minHeight: 520 }}>
-            <div style={{ padding: '10px 14px', borderBottom: '1px solid #2A2A2A', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        {/* PDF preview + signature panel — stacks on narrow screens so
+            the preview isn't crushed to a tiny column on mobile. */}
+        <div className="otb-detail-grid" style={{ marginTop: 20 }}>
+          <div style={{ border: '1px solid #2A2A2A', background: '#0A0A0A' }}>
+            <div style={{ padding: '10px 14px', borderBottom: '1px solid #2A2A2A', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               <div style={{ fontFamily: fonts.mono, fontSize: 10, letterSpacing: '0.2em', color: '#888' }}>DOCUMENT</div>
-              <a href={row.fileUrl} target="_blank" rel="noopener noreferrer" style={{ fontFamily: fonts.mono, fontSize: 10, letterSpacing: '0.18em', color: colors.yellow, textDecoration: 'none' }}>
-                OPEN ↗
-              </a>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <a href={row.fileUrl} target="_blank" rel="noopener noreferrer" style={{ fontFamily: fonts.mono, fontSize: 10, letterSpacing: '0.18em', color: colors.yellow, textDecoration: 'none', border: '1px solid #3A3300', padding: '6px 10px' }}>
+                  OPEN ↗
+                </a>
+                <a href={row.fileUrl} download={row.fileName} style={{ fontFamily: fonts.mono, fontSize: 10, letterSpacing: '0.18em', color: '#C0C0C0', textDecoration: 'none', border: '1px solid #2A2A2A', padding: '6px 10px' }}>
+                  DOWNLOAD
+                </a>
+              </div>
             </div>
-            <iframe src={row.fileUrl} title={row.fileName} style={{ width: '100%', height: 620, border: 'none', background: '#1A1A1A' }} />
+            <AdminPdfEmbed url={row.fileUrl} name={row.fileName} />
           </div>
 
           <div style={{ border: '1px solid #2A2A2A', background: '#0A0A0A', padding: 18, display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -204,7 +210,48 @@ export default function AgreementDetail() {
           <button onClick={doDelete} disabled={busy} style={{ ...btnGhost, color: '#E5484D', borderColor: '#3A2020' }}>DELETE</button>
         </div>
       </section>
+      <style jsx global>{`
+        .otb-detail-grid {
+          display: grid;
+          gap: 20px;
+          grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+        }
+        @media (max-width: 860px) {
+          .otb-detail-grid { grid-template-columns: 1fr; }
+        }
+      `}</style>
     </Shell>
+  );
+}
+
+function AdminPdfEmbed({ url, name }: { url: string; name: string }) {
+  const [isMobile, setIsMobile] = useState(false);
+  useEffect(() => {
+    setIsMobile(/iPhone|iPad|iPod|Android/i.test(navigator.userAgent));
+  }, []);
+  if (isMobile) {
+    return (
+      <a href={url} target="_blank" rel="noopener noreferrer" style={{
+        display: 'block',
+        padding: '46px 20px',
+        background: '#1A1A1A',
+        color: colors.yellow,
+        textDecoration: 'none',
+        textAlign: 'center',
+        fontFamily: fonts.mono,
+        fontSize: 11,
+        letterSpacing: '0.18em'
+      }}>
+        <div style={{ fontSize: 42, marginBottom: 10 }}>⇪</div>
+        <div style={{ fontWeight: 700 }}>TAP TO VIEW PDF</div>
+        <div style={{ color: '#888', fontSize: 10, marginTop: 10, letterSpacing: '0.1em', wordBreak: 'break-all' }}>{name}</div>
+      </a>
+    );
+  }
+  return (
+    <div style={{ background: '#1A1A1A', aspectRatio: '1 / 1.3', maxHeight: 820 }}>
+      <iframe src={`${url}#view=FitH`} title={name} style={{ width: '100%', height: '100%', border: 'none', background: '#1A1A1A' }} />
+    </div>
   );
 }
 
