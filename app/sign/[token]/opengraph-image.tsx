@@ -1,16 +1,38 @@
 import { ImageResponse } from 'next/og';
 import { prisma } from '@/lib/prisma';
+import fs from 'node:fs/promises';
+import path from 'node:path';
 
-// WhatsApp / iMessage / Slack preview card for the share link.
-// Deliberately on-brand: black ground, OTB diamond mark, yellow accent,
-// project title + agreement/proposal label + client line.
-// NOTE: Satori requires every div with multiple children to set an
-// explicit `display`, so every wrapper below sets `display: 'flex'`.
+// WhatsApp / iMessage / Slack preview card for the share link. Loads
+// the real OTB logomark SVG and Chakra Petch (brand display font) so
+// the card looks exactly like the site.
 
 export const runtime = 'nodejs';
 export const alt = 'Outta The Box — Agreement';
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
+
+// --- brand assets loaded at render time ---
+
+async function logomarkDataUri(): Promise<string> {
+  const svg = await fs.readFile(path.join(process.cwd(), 'public/assets/otb-logomark.svg'));
+  return `data:image/svg+xml;base64,${svg.toString('base64')}`;
+}
+
+async function wordmarkDataUri(): Promise<string> {
+  const svg = await fs.readFile(path.join(process.cwd(), 'public/assets/otb-wordmark.svg'));
+  return `data:image/svg+xml;base64,${svg.toString('base64')}`;
+}
+
+async function loadGoogleFont(family: string, weight: number): Promise<ArrayBuffer> {
+  const url = `https://fonts.googleapis.com/css2?family=${family.replace(/ /g, '+')}:wght@${weight}`;
+  const css = await (await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' } })).text();
+  const match = css.match(/src: url\((https:\/\/[^)]+)\) format\('(?:woff2|opentype|truetype)'\)/);
+  if (!match) throw new Error(`Could not extract font URL for ${family}`);
+  const fontRes = await fetch(match[1]);
+  if (!fontRes.ok) throw new Error(`Font fetch failed: ${fontRes.status}`);
+  return fontRes.arrayBuffer();
+}
 
 export default async function Image({ params }: { params: { token: string } }) {
   let title = 'Agreement';
@@ -28,8 +50,15 @@ export default async function Image({ params }: { params: { token: string } }) {
       }
     }
   } catch {
-    // Keep defaults on any lookup failure — the card still renders.
+    // keep defaults
   }
+
+  const [logomark, wordmark, chakra700, mono500] = await Promise.all([
+    logomarkDataUri(),
+    wordmarkDataUri(),
+    loadGoogleFont('Chakra Petch', 700),
+    loadGoogleFont('JetBrains Mono', 500)
+  ]);
 
   return new ImageResponse(
     (
@@ -42,39 +71,23 @@ export default async function Image({ params }: { params: { token: string } }) {
           justifyContent: 'space-between',
           background: '#0D0D0D',
           padding: '72px 88px',
-          fontFamily: 'ui-monospace, "SF Mono", Menlo, monospace'
+          fontFamily: 'JetBrains Mono'
         }}
       >
-        {/* Header row */}
+        {/* Header row — real logomark + wordmark */}
         <div style={{ display: 'flex', alignItems: 'center', width: '100%' }}>
-          <div
-            style={{
-              display: 'flex',
-              width: 44,
-              height: 44,
-              background: '#FFFFFF',
-              clipPath: 'polygon(50% 0, 100% 50%, 50% 100%, 0 50%)',
-              marginRight: 20
-            }}
-          />
-          <div
-            style={{
-              display: 'flex',
-              color: '#C8C8C8',
-              fontSize: 22,
-              letterSpacing: '0.24em',
-              fontWeight: 700
-            }}
-          >
-            OUTTA THE BOX
-          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={logomark} width={56} height={56} alt="OTB" style={{ marginRight: 18 }} />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={wordmark} width={210} height={84} alt="Outta The Box" />
           <div
             style={{
               display: 'flex',
               marginLeft: 'auto',
               color: '#FFE500',
               fontSize: 16,
-              letterSpacing: '0.3em'
+              letterSpacing: '0.3em',
+              fontFamily: 'JetBrains Mono'
             }}
           >
             [ MODULE_05 ]
@@ -87,9 +100,10 @@ export default async function Image({ params }: { params: { token: string } }) {
             style={{
               display: 'flex',
               color: '#FFE500',
-              fontSize: 20,
+              fontSize: 22,
               letterSpacing: '0.3em',
-              fontWeight: 700,
+              fontFamily: 'JetBrains Mono',
+              fontWeight: 500,
               marginBottom: 28
             }}
           >
@@ -99,12 +113,13 @@ export default async function Image({ params }: { params: { token: string } }) {
             style={{
               display: 'flex',
               color: '#FFFFFF',
-              fontSize: 84,
-              fontWeight: 900,
-              lineHeight: 1,
-              letterSpacing: '-0.01em',
+              fontSize: title.length > 24 ? 86 : 108,
+              lineHeight: 0.95,
+              letterSpacing: '-0.015em',
               textTransform: 'uppercase',
-              marginBottom: clientLine ? 28 : 0
+              fontFamily: 'Chakra Petch',
+              fontWeight: 700,
+              marginBottom: clientLine ? 32 : 0
             }}
           >
             {title}
@@ -114,8 +129,10 @@ export default async function Image({ params }: { params: { token: string } }) {
               style={{
                 display: 'flex',
                 color: '#9A9A9A',
-                fontSize: 26,
-                letterSpacing: '0.04em'
+                fontSize: 24,
+                letterSpacing: '0.04em',
+                fontFamily: 'JetBrains Mono',
+                fontWeight: 500
               }}
             >
               {clientLine}
@@ -134,6 +151,7 @@ export default async function Image({ params }: { params: { token: string } }) {
             color: '#5A5A5A',
             fontSize: 16,
             letterSpacing: '0.24em',
+            fontFamily: 'JetBrains Mono',
             width: '100%'
           }}
         >
@@ -142,6 +160,12 @@ export default async function Image({ params }: { params: { token: string } }) {
         </div>
       </div>
     ),
-    { ...size }
+    {
+      ...size,
+      fonts: [
+        { name: 'Chakra Petch', data: chakra700, weight: 700, style: 'normal' },
+        { name: 'JetBrains Mono', data: mono500, weight: 500, style: 'normal' }
+      ]
+    }
   );
 }
