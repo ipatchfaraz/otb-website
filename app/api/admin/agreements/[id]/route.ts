@@ -74,10 +74,12 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
     if (raw !== null && typeof raw !== 'object') {
       return NextResponse.json({ error: 'INVALID_POSITIONS' }, { status: 400 });
     }
+    console.log('[setPositions]', params.id, JSON.stringify(raw));
     const updated = await prisma.agreement.update({
       where: { id: params.id },
       data: { signaturePositions: raw as never }
     });
+    console.log('[setPositions] saved', JSON.stringify(updated.signaturePositions));
     return NextResponse.json({ agreement: updated });
   }
 
@@ -93,6 +95,7 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
       return NextResponse.json({ error: 'NOT_FULLY_SIGNED' }, { status: 400 });
     }
     try {
+      console.log('[stamp] agreement', params.id, 'positions=', JSON.stringify(existing.signaturePositions));
       const signedFileUrl = await stampSignedPdf({
         originalPdfUrl: existing.fileUrl,
         originalFileName: existing.fileName,

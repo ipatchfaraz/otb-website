@@ -266,21 +266,26 @@ function StatCard({ label, value, sub, tint }: { label: string; value: string; s
 }
 
 function ZonePlacerBlock({ row, onDone }: { row: Agreement; onDone: () => void | Promise<void> }) {
-  const [positions, setPositions] = useState<SigPositions>(row.signaturePositions ?? {});
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  // Always read live state from the prop so "SAVED" means saved on DB.
+  const positions: SigPositions = row.signaturePositions ?? {};
   async function save(next: SigPositions) {
-    setPositions(next);
-    setBusy(true);
+    setBusy(true); setErr(null);
     try {
-      await fetch(`/api/admin/agreements/${row.id}`, {
+      const res = await fetch(`/api/admin/agreements/${row.id}`, {
         method: 'PATCH',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ action: 'setPositions', positions: next })
       });
+      const j = (await res.json().catch(() => ({}))) as { agreement?: Agreement; error?: string };
+      if (!res.ok) throw new Error(j.error ?? `HTTP_${res.status}`);
       setSaved(true);
       setTimeout(() => setSaved(false), 1200);
       await onDone();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'SAVE_FAILED');
     } finally {
       setBusy(false);
     }
@@ -289,7 +294,9 @@ function ZonePlacerBlock({ row, onDone }: { row: Agreement; onDone: () => void |
     <div style={{ border: '1px solid #2A2A2A', background: '#0A0A0A', marginTop: 20, padding: 18, display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
         <div style={{ fontFamily: fonts.mono, fontSize: 10, letterSpacing: '0.22em', color: colors.yellow }}>SIGNATURE ZONES</div>
-        <div style={{ fontFamily: fonts.mono, fontSize: 10, color: busy ? '#888' : saved ? '#3BD16F' : '#555' }}>{busy ? 'SAVING…' : saved ? 'SAVED ✓' : 'click → save'}</div>
+        <div style={{ fontFamily: fonts.mono, fontSize: 10, color: err ? '#E5484D' : busy ? '#888' : saved ? '#3BD16F' : '#555' }}>
+          {err ? `ERR: ${err}` : busy ? 'SAVING…' : saved ? 'SAVED ✓' : positions.provider || positions.client ? 'ON RECORD ✓' : 'click a page → save'}
+        </div>
       </div>
       <PdfZonePlacer url={row.fileUrl} positions={positions} onChange={save} />
     </div>
