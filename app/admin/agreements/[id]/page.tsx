@@ -84,8 +84,10 @@ export default function AgreementDetail() {
     }
   }
 
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleteTypeIn, setDeleteTypeIn] = useState('');
   async function doDelete() {
-    if (!confirm('Delete this agreement? The signature record, if any, will be lost. This cannot be undone.')) return;
+    if (!row) return;
     setBusy(true);
     const res = await fetch(`/api/admin/agreements/${id}`, { method: 'DELETE' });
     if (res.ok) router.push('/admin/agreements');
@@ -194,7 +196,14 @@ export default function AgreementDetail() {
                   <div style={{ marginTop: 8 }}><span style={{ color: '#666' }}>IP</span><br />{row.signedIp ?? '—'}</div>
                   {row.signedUserAgent && <div style={{ marginTop: 8, wordBreak: 'break-all', fontSize: 10 }}><span style={{ color: '#666' }}>User agent</span><br />{row.signedUserAgent}</div>}
                 </div>
-                <button onClick={() => doAction('reset')} disabled={busy} style={btnGhost}>RESET SIGNATURE (DEV)</button>
+                {!row.providerSignedAt && (
+                  <button onClick={() => doAction('reset')} disabled={busy} style={btnGhost}>RESET CLIENT SIGNATURE</button>
+                )}
+                {row.providerSignedAt && (
+                  <div style={{ fontFamily: fonts.mono, fontSize: 10, color: '#666', borderTop: '1px solid #2A2A2A', paddingTop: 10 }}>
+                    🔒 Both parties have signed — signature record is locked.
+                  </div>
+                )}
               </>
             ) : row.kind === 'proposal' ? (
               <div style={{ fontFamily: fonts.mono, fontSize: 12, color: '#888', lineHeight: 1.6 }}>
@@ -221,14 +230,64 @@ export default function AgreementDetail() {
               DOWNLOAD SIGNED PDF ↓
             </a>
           )}
-          {row.status === 'signed' && row.providerSignedAt && (
-            <button onClick={() => doAction('stamp')} disabled={busy} style={row.signedFileUrl ? btnGhost : btnYellow}>
-              {row.signedFileUrl ? 'REGENERATE WITH ZONES' : 'GENERATE SIGNED PDF'}
+          {row.status === 'signed' && row.providerSignedAt && !row.signedFileUrl && (
+            <button onClick={() => doAction('stamp')} disabled={busy} style={btnYellow}>
+              GENERATE SIGNED PDF
             </button>
           )}
           <button onClick={() => doAction('archive')} disabled={busy || row.status === 'archived'} style={btnGhost}>ARCHIVE</button>
-          <button onClick={doDelete} disabled={busy} style={{ ...btnGhost, color: '#E5484D', borderColor: '#3A2020' }}>DELETE</button>
+          <button onClick={() => setConfirmDelete(true)} disabled={busy} style={{ ...btnGhost, color: '#E5484D', borderColor: '#3A2020' }}>DELETE</button>
         </div>
+
+        {confirmDelete && (
+          <div style={{
+            marginTop: 16,
+            padding: 18,
+            background: 'rgba(229,72,77,0.06)',
+            border: '1px solid #3A2020',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 12
+          }}>
+            <div style={{ fontFamily: fonts.mono, fontSize: 11, letterSpacing: '0.22em', color: '#E5484D' }}>⚠ CONFIRM DELETION</div>
+            <div style={{ fontFamily: fonts.body, fontSize: 13, color: '#D0D0D0', lineHeight: 1.6 }}>
+              This permanently deletes the agreement, the uploaded PDF, the signed PDF, and all signature audit records. <strong>This cannot be undone.</strong>
+            </div>
+            <div style={{ fontFamily: fonts.mono, fontSize: 11, color: '#888' }}>
+              Type the agreement title to confirm:
+            </div>
+            <div style={{ fontFamily: fonts.mono, fontSize: 11, color: '#C0C0C0', background: '#000', border: '1px solid #2A2A2A', padding: '8px 10px', userSelect: 'all' }}>{row.title}</div>
+            <input
+              value={deleteTypeIn}
+              onChange={(e) => setDeleteTypeIn(e.target.value)}
+              placeholder="Type title exactly"
+              style={{ background: '#000', border: '1px solid #2A2A2A', color: '#fff', padding: '10px 12px', fontSize: 14, fontFamily: 'inherit' }}
+            />
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              <button
+                onClick={doDelete}
+                disabled={busy || deleteTypeIn.trim() !== row.title.trim()}
+                style={{
+                  background: deleteTypeIn.trim() === row.title.trim() ? '#E5484D' : '#2A1515',
+                  color: deleteTypeIn.trim() === row.title.trim() ? '#fff' : '#664040',
+                  border: 'none',
+                  padding: '11px 20px',
+                  fontFamily: fonts.mono,
+                  fontSize: 11,
+                  letterSpacing: '0.22em',
+                  fontWeight: 700,
+                  textTransform: 'uppercase',
+                  cursor: deleteTypeIn.trim() === row.title.trim() ? 'pointer' : 'not-allowed'
+                }}
+              >
+                DELETE PERMANENTLY
+              </button>
+              <button onClick={() => { setConfirmDelete(false); setDeleteTypeIn(''); }} disabled={busy} style={btnGhost}>
+                CANCEL
+              </button>
+            </div>
+          </div>
+        )}
       </section>
       <style jsx global>{`
         .otb-detail-grid {
@@ -269,9 +328,10 @@ function ZonePlacerBlock({ row, onDone }: { row: Agreement; onDone: () => void |
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  // Always read live state from the prop so "SAVED" means saved on DB.
   const positions: SigPositions = row.signaturePositions ?? {};
+  const locked = Boolean(row.providerSignedAt || row.signedAt);
   async function save(next: SigPositions) {
+    if (locked) return;
     setBusy(true); setErr(null);
     try {
       const res = await fetch(`/api/admin/agreements/${row.id}`, {
@@ -294,11 +354,15 @@ function ZonePlacerBlock({ row, onDone }: { row: Agreement; onDone: () => void |
     <div style={{ border: '1px solid #2A2A2A', background: '#0A0A0A', marginTop: 20, padding: 18, display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
         <div style={{ fontFamily: fonts.mono, fontSize: 10, letterSpacing: '0.22em', color: colors.yellow }}>SIGNATURE ZONES</div>
-        <div style={{ fontFamily: fonts.mono, fontSize: 10, color: err ? '#E5484D' : busy ? '#888' : saved ? '#3BD16F' : '#555' }}>
-          {err ? `ERR: ${err}` : busy ? 'SAVING…' : saved ? 'SAVED ✓' : positions.provider || positions.client ? 'ON RECORD ✓' : 'click a page → save'}
+        <div style={{ fontFamily: fonts.mono, fontSize: 10, color: locked ? '#888' : err ? '#E5484D' : busy ? '#888' : saved ? '#3BD16F' : '#555' }}>
+          {locked ? '🔒 LOCKED (SIGNED)' : err ? `ERR: ${err}` : busy ? 'SAVING…' : saved ? 'SAVED ✓' : positions.provider || positions.client ? 'ON RECORD ✓' : 'click a page → save'}
         </div>
       </div>
-      <PdfZonePlacer url={row.fileUrl} positions={positions} onChange={save} />
+      {/* Pass a no-op onChange when locked so taps do nothing; wrap in a
+          pointer-events: none layer too for clear affordance. */}
+      <div style={{ pointerEvents: locked ? 'none' : 'auto', opacity: locked ? 0.75 : 1 }}>
+        <PdfZonePlacer url={row.fileUrl} positions={positions} onChange={locked ? () => undefined : save} />
+      </div>
     </div>
   );
 }

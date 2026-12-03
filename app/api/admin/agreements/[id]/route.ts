@@ -70,6 +70,9 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
   }
 
   if (action === 'setPositions') {
+    if (existing.signedAt || existing.providerSignedAt) {
+      return NextResponse.json({ error: 'LOCKED_AFTER_SIGNATURE' }, { status: 409 });
+    }
     const raw = body.positions as unknown;
     if (raw !== null && typeof raw !== 'object') {
       return NextResponse.json({ error: 'INVALID_POSITIONS' }, { status: 400 });
@@ -116,6 +119,10 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
   }
 
   if (action === 'reset') {
+    // Reset is a dev-only aid; once both parties have signed we refuse.
+    if (existing.signedAt && existing.providerSignedAt) {
+      return NextResponse.json({ error: 'LOCKED_AFTER_SIGNATURE' }, { status: 409 });
+    }
     const updated = await prisma.agreement.update({
       where: { id: params.id },
       data: {
@@ -125,16 +132,24 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
         signedAt: null,
         signedIp: null,
         signedUserAgent: null,
+        signedFileUrl: null,
         status: existing.shareToken ? 'sent' : 'draft'
       }
     });
     return NextResponse.json({ agreement: updated });
   }
 
-  // Metadata edit.
+  // Metadata edit — locked once either party has signed; `notes` stays
+  // editable because it's admin-only and never shown to the client.
+  const fullyLocked = Boolean(existing.providerSignedAt || existing.signedAt);
   const data: Record<string, unknown> = {};
   for (const k of ['title', 'clientName', 'clientCompany', 'projectRef', 'notes'] as const) {
-    if (typeof body[k] === 'string') data[k] = (body[k] as string).trim() || null;
+    if (typeof body[k] === 'string') {
+      if (fullyLocked && k !== 'notes') {
+        return NextResponse.json({ error: 'LOCKED_AFTER_SIGNATURE' }, { status: 409 });
+      }
+      data[k] = (body[k] as string).trim() || null;
+    }
   }
   if (!Object.keys(data).length) {
     return NextResponse.json({ error: 'NO_FIELDS' }, { status: 400 });

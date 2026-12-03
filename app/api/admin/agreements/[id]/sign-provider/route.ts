@@ -28,6 +28,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     null;
 
   if (!prisma) return NextResponse.json({ error: 'NO_DB' }, { status: 503 });
+  const existing = await prisma.agreement.findUnique({ where: { id } });
+  if (!existing) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
+  if (existing.providerSignedAt) {
+    return NextResponse.json({ error: 'ALREADY_SIGNED' }, { status: 409 });
+  }
   const updated = await prisma.agreement.update({
     where: { id },
     data: {
